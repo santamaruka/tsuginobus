@@ -1,0 +1,562 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>つぎのバス</title>
+<meta name="description" content="名古屋市バス 最寄りバス停の次便と接近情報">
+<!-- iOS ホーム画面アプリ設定 -->
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="つぎのバス">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#006E54">
+<style>
+:root{
+  --bg:#F3F0E7; --card:#FCFBF6; --ink:#20302B; --sub:#6E7A73;
+  --green:#006E54; --green-deep:#00553F; --line:#DDD8C8;
+  --led:#121815; --amber:#FFB428; --amber-dim:#5C4A1E; --soon:#FF6B3D;
+}
+*{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+body{margin:0; background:var(--bg); color:var(--ink);
+  font-family:'Hiragino Kaku Gothic ProN','Hiragino Sans','Yu Gothic',system-ui,sans-serif;
+  padding-bottom:90px; overscroll-behavior-y:contain;}
+button,input,textarea{font-family:inherit; font-size:14px;}
+button{border:none; cursor:pointer; background:none; padding:0;}
+.num{font-variant-numeric:tabular-nums; letter-spacing:.04em;}
+header{background:var(--green); color:#fff; padding:14px 16px 12px;
+  padding-top:calc(14px + env(safe-area-inset-top));
+  position:sticky; top:0; z-index:10; box-shadow:0 2px 8px rgba(0,0,0,.15);}
+.hrow{display:flex; align-items:baseline; justify-content:space-between;}
+.title{font-size:20px; font-weight:800; letter-spacing:.06em;}
+.clock{font-size:22px; font-weight:700;}
+.clock small{font-size:13px; opacity:.8;}
+.chips{display:flex; gap:6px; margin-top:10px; align-items:center;}
+.chip{padding:5px 12px; border-radius:999px; font-size:13px; font-weight:700;
+  background:rgba(255,255,255,.15); color:#fff;}
+.chip.on{background:#fff; color:var(--green);}
+.chip.right{margin-left:auto;}
+.feedinfo{font-size:11px; opacity:.75; margin-top:6px; letter-spacing:.02em;}
+.feedinfo:empty{display:none;}
+.statusbar{padding:10px 16px 0; display:flex; align-items:center; gap:8px;}
+.btn{background:var(--card); border:1px solid var(--line); border-radius:10px;
+  padding:9px 14px; font-size:13px; font-weight:700; color:var(--green-deep);}
+.btn.primary{background:var(--green); color:#fff; border-color:var(--green);}
+.msg{font-size:12px; color:var(--sub);}
+.save{margin-left:auto; font-size:12px; color:var(--sub);}
+main{padding:12px 12px 0; display:grid; gap:12px;}
+.stop{background:var(--card); border-radius:16px; overflow:hidden;
+  border:1px solid var(--line); box-shadow:0 1px 4px rgba(0,0,0,.05);}
+.stop.nearest{border:2px solid var(--green); box-shadow:0 4px 14px rgba(0,110,84,.18);}
+.stop-head{padding:12px 14px 8px; display:flex; align-items:center; gap:8px;}
+.badge{background:var(--green); color:#fff; font-size:11px; font-weight:800;
+  border-radius:6px; padding:3px 7px;}
+.stop-name{font-size:17px; font-weight:800;}
+.dist{font-size:12px; color:var(--sub); font-weight:700;}
+.edit-link{margin-left:auto; color:var(--sub); font-size:13px; font-weight:700; padding:4px;}
+.led{margin:0 10px; background:var(--led); border-radius:12px; padding:6px 10px;}
+.led-row{display:flex; align-items:center; gap:8px; padding:7px 2px;
+  border-bottom:1px solid rgba(255,180,40,.12);}
+.led-row:last-child{border-bottom:none;}
+.led-label{color:var(--amber); font-size:12.5px; font-weight:700; flex:1;
+  overflow:hidden; text-overflow:ellipsis; white-space:nowrap; letter-spacing:.03em; opacity:.92;}
+.led-none{color:var(--amber-dim); font-size:12px; font-weight:700;}
+.dep{text-align:right; margin-left:10px;}
+.dep .wait{color:var(--amber); font-weight:800; font-size:14px;}
+.dep.first .wait{font-size:20px;}
+.dep.soon .wait{color:var(--soon);}
+.dep .at{color:var(--amber-dim); font-size:11px; margin-left:4px;}
+.led-note{color:var(--amber-dim); font-size:11px; padding:4px 2px 6px; letter-spacing:.05em;}
+.stop-actions{display:flex; gap:8px; padding:10px 12px 12px;}
+.approach{flex:1; text-align:center; background:var(--green); color:#fff; border-radius:10px;
+  padding:11px 0; font-size:14px; font-weight:800; text-decoration:none; letter-spacing:.04em;}
+.add-stop{background:transparent; border:2px dashed var(--line); border-radius:14px;
+  padding:14px; font-size:14px; font-weight:700; color:var(--sub); width:100%;}
+/* sheet */
+.overlay{position:fixed; inset:0; z-index:50; background:rgba(20,30,26,.45);}
+.sheet{position:absolute; left:0; right:0; bottom:0; max-height:88vh; overflow-y:auto;
+  background:var(--bg); border-radius:18px 18px 0 0; padding:14px 16px 40px;
+  box-shadow:0 -6px 24px rgba(0,0,0,.25); -webkit-overflow-scrolling:touch;}
+.sheet-head{display:flex; align-items:center; margin-bottom:14px;}
+.sheet-title{font-size:16px; font-weight:800;}
+.close{margin-left:auto; background:var(--card); border:1px solid var(--line);
+  border-radius:999px; width:34px; height:34px; font-size:16px; font-weight:700; color:var(--sub);}
+.field{margin-bottom:14px;}
+.field-label{font-size:12px; font-weight:700; color:var(--sub); margin-bottom:5px;}
+.input{width:100%; padding:10px 12px; border-radius:10px; border:1px solid var(--line);
+  background:var(--card); color:var(--ink);}
+textarea.input{resize:vertical; font-size:13px;}
+.hint{font-size:11px; color:var(--sub); margin-top:4px;}
+.section-title{font-size:14px; font-weight:800; margin:18px 0 8px;}
+.tabchips{display:flex; gap:6px; margin-bottom:10px;}
+.tabchip{padding:6px 14px; border-radius:999px; font-size:13px; font-weight:700;
+  background:var(--card); color:var(--ink); border:1px solid var(--line);}
+.tabchip.on{background:var(--green); color:#fff; border-color:var(--green);}
+.route{border:1px solid var(--line); border-radius:12px; padding:10px; margin-bottom:8px;
+  background:var(--card);}
+.route-head{display:flex; align-items:center; gap:8px;}
+.route-toggle{flex:1; text-align:left; font-size:14px; font-weight:700; color:var(--ink);}
+.route-count{font-size:12px; color:var(--sub); font-weight:400; margin-left:6px;}
+.route-del{color:var(--sub); font-size:12px; padding:4px;}
+.route-body{margin-top:8px;}
+.danger{width:100%; margin-top:20px; border-radius:10px; padding:10px; color:#B4432F;
+  font-size:13px; font-weight:700; border:1px solid transparent;}
+.danger.armed{background:#B4432F; color:#fff;}
+.full{width:100%;}
+.mt6{margin-top:6px;} .mt8{margin-top:8px;} .mt10{margin-top:10px;}
+@media (prefers-reduced-motion:no-preference){
+  .pulse{animation:pulse 1.6s ease-in-out infinite;}
+  @keyframes pulse{50%{opacity:.55;}}
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="hrow">
+    <div class="title">つぎのバス</div>
+    <div class="clock num" id="clock"></div>
+  </div>
+  <div class="chips" id="daychips"></div>
+  <div class="feedinfo" id="feedinfo"></div>
+</header>
+<div class="statusbar">
+  <button class="btn" id="locate">↻ 現在地で並べ替え</button>
+  <span class="msg" id="geomsg"></span>
+  <span class="save" id="savemsg"></span>
+</div>
+<main id="stops"></main>
+<div id="sheet-root"></div>
+
+<script>
+"use strict";
+/* ================= 定数・初期データ ================= */
+const STORAGE_KEY = "tsuginobus:data";
+const HOLIDAYS = new Set([
+ "2026-01-01","2026-01-12","2026-02-11","2026-02-23","2026-03-20",
+ "2026-04-29","2026-05-03","2026-05-04","2026-05-05","2026-05-06",
+ "2026-07-20","2026-08-11","2026-09-21","2026-09-22","2026-09-23",
+ "2026-10-12","2026-11-03","2026-11-23",
+ "2027-01-01","2027-01-11","2027-02-11","2027-02-23","2027-03-21","2027-03-22",
+ "2027-04-29","2027-05-03","2027-05-04","2027-05-05","2027-07-19","2027-08-11",
+ "2027-09-20","2027-09-23","2027-10-11","2027-11-03","2027-11-23"
+]);
+const DAY_LABEL = { wd:"平日", sa:"土曜", su:"日祝" };
+const emptyTimes = () => ({ wd:[], sa:[], su:[] });
+const SEED = { version:1, stops:[
+ { id:"s-jiyugaoka", name:"地下鉄自由ケ丘", lat:35.1796, lng:136.9784, approachUrl:"", routes:[
+   { id:"r1", label:"千種巡回（谷口方面）", times:emptyTimes() },
+   { id:"r2", label:"千種巡回（新池町・本山方面）", times:emptyTimes() },
+   { id:"r3", label:"星丘11（星ケ丘方面）", times:emptyTimes() },
+   { id:"r4", label:"池下11（池下方面）", times:emptyTimes() },
+   { id:"r5", label:"猪・名（名古屋大学・妙見町方面）", times:emptyTimes() },
+   { id:"r6", label:"猪・名（猪高車庫方面）", times:emptyTimes() } ]},
+ { id:"s-jiyugaoka3", name:"自由ケ丘三丁目", lat:35.1832, lng:136.9758, approachUrl:"", routes:[
+   { id:"r1", label:"基幹2（名古屋駅方面）", times:emptyTimes() },
+   { id:"r2", label:"基幹2（猪高車庫方面）", times:emptyTimes() } ]},
+ { id:"s-sakuradorihonmachi", name:"桜通本町", lat:35.1717, lng:136.8975, approachUrl:"", routes:[
+   { id:"r1", label:"基幹2（猪高車庫方面・帰り）", times:emptyTimes() },
+   { id:"r2", label:"基幹2（名古屋駅方面）", times:emptyTimes() } ]},
+ { id:"s-nagoyaeki", name:"名古屋駅", lat:35.1706, lng:136.8843, approachUrl:"", routes:[
+   { id:"r1", label:"基幹2（猪高車庫方面・帰り）", times:emptyTimes() } ]},
+]};
+
+/* ================= 状態 ================= */
+let data = load();
+let pos = null;
+let dayOverride = null;   // null=自動
+let editStopId = null;
+let editTab = "wd";
+let armedDelete = false;
+
+function load(){
+  try{
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if(raw){
+      const saved = JSON.parse(raw);
+      const missing = SEED.stops.filter(s => !saved.stops.some(x => x.id === s.id));
+      if(missing.length){ saved.stops.push(...missing); }
+      return saved;
+    }
+  }catch(e){}
+  return JSON.parse(JSON.stringify(SEED));
+}
+let saveTimer = null;
+function save(msgAfter){
+  if(saveTimer) clearTimeout(saveTimer);
+  setText("savemsg","保存中…");
+  saveTimer = setTimeout(()=>{
+    try{
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+      setText("savemsg","保存しました");
+    }catch(e){ setText("savemsg","保存できませんでした"); }
+    setTimeout(()=>setText("savemsg",""), 2000);
+    if(msgAfter) msgAfter();
+  }, 400);
+}
+
+/* ================= utils ================= */
+const $ = id => document.getElementById(id);
+const setText = (id,t)=>{ const el=$(id); if(el) el.textContent=t; };
+const pad2 = n => String(n).padStart(2,"0");
+const fmtMin = m => `${pad2(Math.floor(m/60))}:${pad2(m%60)}`;
+const fmtClock = m => `${Math.floor(m/60)}:${pad2(m%60)}`;
+const uid = () => Math.random().toString(36).slice(2,9);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+function haversine(a,b,c,d){
+  const R=6371000, r=x=>x*Math.PI/180;
+  const dLat=r(c-a), dLng=r(d-b);
+  const h=Math.sin(dLat/2)**2 + Math.cos(r(a))*Math.cos(r(c))*Math.sin(dLng/2)**2;
+  return Math.round(2*R*Math.asin(Math.sqrt(h)));
+}
+function parseTimes(text){
+  const out = new Set();
+  let found = false;
+  for(const m of text.matchAll(/(\d{1,2})\s*[:：]\s*(\d{1,2})/g)){
+    const h=+m[1], mm=+m[2];
+    if(h<=29 && mm<=59){ out.add(h*60+mm); found=true; }
+  }
+  if(!found){
+    for(const line of text.split(/\n/)){
+      const hm = line.match(/(\d{1,2})\s*時?/);
+      if(!hm) continue;
+      const h = +hm[1];
+      if(h>29) continue;
+      const rest = line.slice(hm.index + hm[0].length);
+      for(const mm of rest.matchAll(/\b(\d{1,2})\b/g)){
+        const v=+mm[1]; if(v<=59) out.add(h*60+v);
+      }
+    }
+  }
+  return [...out].sort((a,b)=>a-b);
+}
+function todayDayType(d){
+  const key = `${d.getFullYear()}-${pad2(d.getMonth()+1)}-${pad2(d.getDate())}`;
+  if(HOLIDAYS.has(key)) return "su";
+  const w = d.getDay();
+  return w===0 ? "su" : w===6 ? "sa" : "wd";
+}
+function approachUrl(stop){
+  if(stop.approachUrl && stop.approachUrl.startsWith("http")) return stop.approachUrl;
+  return "https://www.kotsu.city.nagoya.jp/rp/bus/stand_access.html?name=" + encodeURIComponent(stop.name);
+}
+function nextDeps(times, nowMin, count){
+  if(!times || !times.length) return [];
+  return times.filter(t => t>=nowMin && t-nowMin<=720).slice(0,count)
+              .map(t => ({at:t, wait:t-nowMin}));
+}
+function nowContext(){
+  const now = new Date();
+  const nowMin = now.getHours()*60 + now.getMinutes();
+  const late = now.getHours() < 3;                      // 深夜0〜3時は前日ダイヤ扱い
+  const effMin = late ? nowMin + 1440 : nowMin;
+  const base = late ? new Date(now.getTime()-3*3600e3) : now;
+  return { now, effMin, autoDay: todayDayType(base) };
+}
+
+/* ================= 描画 ================= */
+function renderClock(){
+  const n = new Date();
+  $("clock").innerHTML = `${n.getHours()}:${pad2(n.getMinutes())}<small>:${pad2(n.getSeconds())}</small>`;
+}
+function renderChips(){
+  const { autoDay } = nowContext();
+  const day = dayOverride || autoDay;
+  let html = "";
+  for(const k of ["wd","sa","su"]){
+    html += `<button class="chip ${day===k?"on":""}" data-day="${k}">${DAY_LABEL[k]}${k===autoDay?"（今日）":""}</button>`;
+  }
+  html += `<button class="chip right" id="open-settings">設定</button>`;
+  $("daychips").innerHTML = html;
+  $("daychips").querySelectorAll("[data-day]").forEach(b=>{
+    b.onclick = ()=>{
+      const k = b.dataset.day;
+      dayOverride = (k === nowContext().autoDay) ? null : (dayOverride===k ? null : k);
+      renderChips(); renderStops();
+    };
+  });
+  $("open-settings").onclick = openSettings;
+}
+function renderStops(){
+  const { effMin, autoDay } = nowContext();
+  const day = dayOverride || autoDay;
+  const stops = data.stops.map(s => ({
+    ...s, dist: (pos && s.lat!=null) ? haversine(pos.lat,pos.lng,s.lat,s.lng) : null
+  }));
+  if(pos) stops.sort((a,b)=>(a.dist??9e9)-(b.dist??9e9));
+
+  let html = "";
+  stops.forEach((stop,i)=>{
+    const nearest = i===0 && !!pos;
+    let rows = "";
+    if(!stop.routes.length){
+      rows = `<div class="led-row"><span class="led-label">路線が未登録です</span><span class="led-none">「編集」から追加</span></div>`;
+    }
+    let anyTimes = false;
+    for(const r of stop.routes){
+      const times = (r.times||{})[day] || [];
+      if(times.length) anyTimes = true;
+      const deps = nextDeps(times, effMin, 2);
+      let right;
+      if(!times.length) right = `<span class="led-none">時刻未登録</span>`;
+      else if(!deps.length) right = `<span class="led-none">本日終了</span>`;
+      else right = deps.map((d,j)=>{
+        const soon = j===0 && d.wait<=3;
+        return `<span class="dep ${j===0?"first":""} ${soon?"soon":""}">
+          <span class="wait num ${soon?"pulse":""}">${d.wait===0?"まもなく":"あと"+d.wait+"分"}</span><span class="at num">${fmtClock(d.at)}</span></span>`;
+      }).join("");
+      rows += `<div class="led-row"><span class="led-label">${esc(r.label)}</span>${right}</div>`;
+    }
+    if(stop.routes.length && !anyTimes){
+      rows += `<div class="led-note">時刻未登録の路線は「編集 → 時刻を貼り付け」で表示されます</div>`;
+    }
+    html += `<section class="stop ${nearest?"nearest":""}">
+      <div class="stop-head">
+        ${nearest?'<span class="badge">最寄り</span>':""}
+        <span class="stop-name">${esc(stop.name)}</span>
+        ${stop.dist!=null?`<span class="dist">${stop.dist>=1000?(stop.dist/1000).toFixed(1)+"km":stop.dist+"m"}</span>`:""}
+        <button class="edit-link" data-edit="${stop.id}">編集</button>
+      </div>
+      <div class="led">${rows}</div>
+      <div class="stop-actions">
+        <a class="approach" target="_blank" rel="noopener" href="${esc(approachUrl(stop))}">🚌 接近情報を見る（公式）</a>
+      </div>
+    </section>`;
+  });
+  html += `<button class="add-stop" id="add-stop">＋ バス停を追加（今この場所の座標で登録）</button>`;
+  $("stops").innerHTML = html;
+  $("stops").querySelectorAll("[data-edit]").forEach(b=> b.onclick = ()=>openEdit(b.dataset.edit));
+  $("add-stop").onclick = ()=>{
+    const id = "s-"+uid();
+    data.stops.push({ id, name:"新しいバス停", lat:pos?pos.lat:null, lng:pos?pos.lng:null,
+      approachUrl:"", routes:[] });
+    save(); openEdit(id); renderStops();
+  };
+}
+
+/* ================= 位置情報 ================= */
+function locate(){
+  if(!navigator.geolocation){ setText("geomsg","この端末では位置情報を使えません"); return; }
+  setText("geomsg","現在地を取得中…");
+  navigator.geolocation.getCurrentPosition(
+    p=>{ pos={lat:p.coords.latitude,lng:p.coords.longitude}; setText("geomsg","近い順に表示中"); renderStops(); },
+    ()=> setText("geomsg","位置情報を取得できませんでした（設定で許可を確認）"),
+    { enableHighAccuracy:true, timeout:8000 }
+  );
+}
+$("locate").onclick = locate;
+
+/* ================= 編集シート ================= */
+function openEdit(id){
+  editStopId = id; editTab = "wd"; armedDelete = false;
+  drawEditSheet();
+}
+function drawEditSheet(){
+  const stop = data.stops.find(s=>s.id===editStopId);
+  if(!stop){ closeSheet(); return; }
+  const root = $("sheet-root");
+  root.innerHTML = `
+  <div class="overlay" id="ov">
+    <div class="sheet" id="sheet">
+      <div class="sheet-head">
+        <div class="sheet-title">${esc(stop.name)} を編集</div>
+        <button class="close" id="close">✕</button>
+      </div>
+      <div class="field">
+        <div class="field-label">バス停名（公式サイトの表記どおりだと接近情報リンクが自動で合います）</div>
+        <input class="input" id="f-name" value="${esc(stop.name)}">
+      </div>
+      <div class="field">
+        <div class="field-label">位置</div>
+        <div style="display:flex; gap:8px; align-items:center;">
+          <button class="btn" id="f-pos" ${pos?"":"disabled style='opacity:.5'"}>📍 現在地をこのバス停の位置にする</button>
+          <span class="msg" id="f-pos-val">${stop.lat!=null?stop.lat.toFixed(4)+", "+stop.lng.toFixed(4):"未設定"}</span>
+        </div>
+        <div class="hint">バス停の前に立ったときに押すのが一番正確です</div>
+      </div>
+      <div class="field">
+        <div class="field-label">接近情報URL（空欄なら公式ページを自動生成）</div>
+        <input class="input" id="f-url" placeholder="https://…（任意）" value="${esc(stop.approachUrl||"")}">
+      </div>
+      <div class="section-title">路線と時刻表</div>
+      <div class="tabchips" id="tabs"></div>
+      <div id="routes"></div>
+      <button class="btn full mt6" id="add-route">＋ 路線を追加</button>
+      <button class="danger" id="del-stop">このバス停を削除</button>
+    </div>
+  </div>`;
+  $("ov").onclick = e => { if(e.target.id==="ov") closeSheet(); };
+  $("close").onclick = closeSheet;
+  $("f-name").oninput = e => { stop.name = e.target.value; save(renderStops); };
+  $("f-url").oninput = e => { stop.approachUrl = e.target.value; save(renderStops); };
+  $("f-pos").onclick = ()=>{ if(!pos) return;
+    stop.lat = pos.lat; stop.lng = pos.lng;
+    $("f-pos-val").textContent = stop.lat.toFixed(4)+", "+stop.lng.toFixed(4);
+    save(renderStops);
+  };
+  $("add-route").onclick = ()=>{
+    stop.routes.push({ id:"r-"+uid(), label:"新しい路線（開いて名前を変更）", times:emptyTimes() });
+    save(renderStops); drawTabsAndRoutes(stop, stop.routes[stop.routes.length-1].id);
+  };
+  $("del-stop").onclick = ()=>{
+    if(!armedDelete){ armedDelete = true;
+      $("del-stop").classList.add("armed");
+      $("del-stop").textContent = "もう一度タップで削除を確定";
+      setTimeout(()=>{ armedDelete=false;
+        const b=$("del-stop"); if(b){ b.classList.remove("armed"); b.textContent="このバス停を削除"; } }, 3000);
+      return;
+    }
+    data.stops = data.stops.filter(s=>s.id!==stop.id);
+    save(renderStops); closeSheet();
+  };
+  drawTabsAndRoutes(stop, null);
+}
+function drawTabsAndRoutes(stop, openRouteId){
+  const tabs = $("tabs");
+  tabs.innerHTML = ["wd","sa","su"].map(k =>
+    `<button class="tabchip ${editTab===k?"on":""}" data-tab="${k}">${DAY_LABEL[k]}</button>`).join("");
+  tabs.querySelectorAll("[data-tab]").forEach(b=> b.onclick = ()=>{
+    editTab = b.dataset.tab; drawTabsAndRoutes(stop, null);
+  });
+  const wrap = $("routes");
+  wrap.innerHTML = "";
+  for(const r of stop.routes){
+    const times = (r.times||{})[editTab] || [];
+    const div = document.createElement("div");
+    div.className = "route";
+    const isOpen = r.id === openRouteId;
+    div.innerHTML = `
+      <div class="route-head">
+        <button class="route-toggle">${isOpen?"▾":"▸"} ${esc(r.label)}
+          <span class="route-count">${DAY_LABEL[editTab]} ${times.length}便</span></button>
+        <button class="route-del">削除</button>
+      </div>
+      <div class="route-body" style="display:${isOpen?"block":"none"}">
+        <input class="input" value="${esc(r.label)}" placeholder="系統・行き先">
+        <textarea class="input mt8" rows="4" placeholder="公式サイトの時刻をそのまま貼り付けてOK&#10;例1： 6:19 6:32 6:43 7:00&#10;例2： 6時 19 32 43（行ごと）">${times.map(fmtMin).join(" ")}</textarea>
+        <button class="btn mt6 apply">解析して${DAY_LABEL[editTab]}に保存</button>
+        <span class="msg apply-msg" style="margin-left:8px;"></span>
+      </div>`;
+    const body = div.querySelector(".route-body");
+    const toggle = div.querySelector(".route-toggle");
+    toggle.onclick = ()=>{
+      const show = body.style.display==="none";
+      body.style.display = show?"block":"none";
+      toggle.firstChild.textContent = (show?"▾":"▸")+" "+r.label+" ";
+      drawTabsAndRoutesKeepScroll = true;
+    };
+    div.querySelector(".route-del").onclick = ()=>{
+      stop.routes = stop.routes.filter(x=>x.id!==r.id);
+      save(renderStops); drawTabsAndRoutes(stop, null);
+    };
+    div.querySelector("input").oninput = e => { r.label = e.target.value; save(renderStops); };
+    div.querySelector(".apply").onclick = ()=>{
+      const ta = div.querySelector("textarea");
+      const parsed = parseTimes(ta.value);
+      if(!r.times) r.times = emptyTimes();
+      r.times[editTab] = parsed;
+      r.source = "manual";   // 手動編集した路線は自動更新で上書きしない
+      ta.value = parsed.map(fmtMin).join(" ");
+      div.querySelector(".route-count").textContent = `${DAY_LABEL[editTab]} ${parsed.length}便`;
+      div.querySelector(".apply-msg").textContent = parsed.length ? `${parsed.length}便を保存しました` : "時刻を読み取れませんでした";
+      save(renderStops);
+    };
+    wrap.appendChild(div);
+  }
+}
+let drawTabsAndRoutesKeepScroll = false;
+function closeSheet(){ $("sheet-root").innerHTML = ""; editStopId = null; }
+
+/* ================= 設定シート ================= */
+function openSettings(){
+  const root = $("sheet-root");
+  root.innerHTML = `
+  <div class="overlay" id="ov">
+    <div class="sheet">
+      <div class="sheet-head">
+        <div class="sheet-title">設定・バックアップ</div>
+        <button class="close" id="close">✕</button>
+      </div>
+      <div class="msg" style="line-height:1.7; margin-bottom:14px;">
+        データはこの端末（Safari内）に自動保存されます。機種変更やダイヤ改正時の受け渡し用に、
+        JSONで書き出し・読み込みができます。ダイヤ改正時はこのJSONをClaudeに貼れば更新も頼めます。
+      </div>
+      <button class="btn full" id="exp">書き出す（JSONを表示）</button>
+      <textarea class="input mt10" id="json" rows="8" placeholder="ここにJSONを貼り付けて「読み込む」" style="font-size:11px;"></textarea>
+      <button class="btn primary full mt8" id="imp">読み込む（現在のデータを置き換え）</button>
+      <div class="msg mt8" id="setmsg"></div>
+      <div class="hint" style="margin-top:16px; line-height:1.7;">
+        時刻表・接近情報の出典：名古屋市交通局（時刻表は「市バスGTFS-JPデータ」CC BY 4.0 を利用）。
+        時刻はオープンデータから自動更新されます。手動で編集した路線は自動更新で上書きされません。
+      </div>
+    </div>
+  </div>`;
+  $("ov").onclick = e => { if(e.target.id==="ov") closeSheet(); };
+  $("close").onclick = closeSheet;
+  $("exp").onclick = ()=>{
+    $("json").value = JSON.stringify(data, null, 1);
+    setText("setmsg","下の欄を全選択してコピーしてください");
+  };
+  $("imp").onclick = ()=>{
+    try{
+      const d = JSON.parse($("json").value);
+      if(!d.stops) throw 0;
+      data = d; save(); renderStops(); closeSheet();
+    }catch(e){ setText("setmsg","JSONを読み取れませんでした。内容を確認してください"); }
+  };
+}
+
+/* ================= 時刻表の自動更新（GTFS由来 timetable.json） ================= */
+const isEmptyTimes = t => !t || ["wd","sa","su"].every(k => !((t[k]||[]).length));
+function renderFeedInfo(tt){
+  if(!tt || !tt.feed_start_date) return;
+  const d = tt.feed_start_date;                     // "20260328"
+  const rev = `${+d.slice(0,4)}年${+d.slice(4,6)}月${+d.slice(6,8)}日改正`;
+  let got = "";
+  if(tt.generated){
+    const g = new Date(tt.generated);
+    if(!isNaN(g)) got = `（${g.getMonth()+1}/${g.getDate()}自動更新）`;
+  }
+  setText("feedinfo", `📅 ${rev}ダイヤ${got}`);
+}
+function applyTimetable(tt){
+  if(!tt || !Array.isArray(tt.stops)) return;
+  renderFeedInfo(tt);
+  let changed = false;
+  for(const ts of tt.stops){
+    const stop = data.stops.find(s => s.id === ts.id);
+    if(!stop) continue;
+    for(const tr of (ts.routes||[])){
+      const r = stop.routes.find(x => x.id === tr.id);
+      if(!r) continue;                              // 削除済み路線は復活させない
+      // manual優先: sourceフラグ無し＋時刻入力済み＝手動登録とみなして保護
+      if(r.source !== "gtfs" && !(r.source == null && isEmptyTimes(r.times))) continue;
+      const nt = { wd: tr.times.wd||[], sa: tr.times.sa||[], su: tr.times.su||[] };
+      if(r.source !== "gtfs" || JSON.stringify(r.times) !== JSON.stringify(nt)){
+        r.times = nt; r.source = "gtfs"; changed = true;
+      }
+    }
+  }
+  if(changed){ save(); renderStops(); }
+}
+async function loadTimetable(){
+  try{
+    const res = await fetch("timetable.json", {cache:"no-cache"});
+    if(!res.ok) return;                             // 無ければ従来どおり動作
+    applyTimetable(await res.json());
+  }catch(e){ /* オフライン・file:// 等では黙って従来動作 */ }
+}
+
+/* ================= 起動 ================= */
+renderClock(); renderChips(); renderStops(); locate(); loadTimetable();
+setInterval(renderClock, 1000);
+let lastMin = new Date().getMinutes();
+setInterval(()=>{
+  const m = new Date().getMinutes();
+  if(m !== lastMin){ lastMin = m; renderChips(); if(!editStopId) renderStops(); }
+}, 5000);
+</script>
+</body>
+</html>

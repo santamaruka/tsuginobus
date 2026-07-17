@@ -1,0 +1,14 @@
+{
+  "name": "つぎのバス",
+  "short_name": "つぎのバス",
+  "description": "名古屋市バス 最寄りバス停の次便と接近情報",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#F3F0E7",
+  "theme_color": "#006E54",
+  "icons": [
+    { "src": "icon.png", "sizes": "180x180", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

@@ -1,0 +1,5 @@
+feed_version=202603_02
+resource_id=125a1d12-7df6-489c-abde-911856e05d1b
+resource_last_modified=2026-05-18T01:57:40.761365
+metadata_modified=2026-05-18T01:57:40.772518
+generated=2026-07-17T20:14:29+09:00
