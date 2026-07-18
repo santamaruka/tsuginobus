@@ -60,8 +60,12 @@ main{padding:12px 12px 0; display:grid; gap:12px;}
 .led-row{display:flex; align-items:center; gap:8px; padding:7px 2px;
   border-bottom:1px solid rgba(255,180,40,.12);}
 .led-row:last-child{border-bottom:none;}
-.led-label{color:var(--amber); font-size:12.5px; font-weight:700; flex:1;
+.led-main{flex:1; min-width:0; display:flex; flex-direction:column; gap:1px;}
+.led-row>.led-label{flex:1;}
+.led-label{color:var(--amber); font-size:12.5px; font-weight:700;
   overflow:hidden; text-overflow:ellipsis; white-space:nowrap; letter-spacing:.03em; opacity:.92;}
+.led-dest{color:var(--amber); font-size:10.5px; font-weight:700; opacity:.6;
+  overflow:hidden; text-overflow:ellipsis; white-space:nowrap; letter-spacing:.03em;}
 .led-none{color:var(--amber-dim); font-size:12px; font-weight:700;}
 .dep{text-align:right; margin-left:10px;}
 .dep .wait{color:var(--amber); font-weight:800; font-size:14px;}
@@ -307,7 +311,12 @@ function renderStops(){
         return `<span class="dep ${j===0?"first":""} ${soon?"soon":""}">
           <span class="wait num ${soon?"pulse":""}">${d.wait===0?"まもなく":"あと"+d.wait+"分"}</span><span class="at num">${fmtClock(d.at)}</span></span>`;
       }).join("");
-      rows += `<div class="led-row"><span class="led-label">${esc(r.label)}</span>${right}</div>`;
+      // 「基幹2（名古屋駅方面）」→ 路線名と方面を2行に分け、狭い画面でも方面が見えるようにする
+      const lm = String(r.label).match(/^([^（(]+)[（(](.+?)[）)]?\s*$/);
+      const rname = lm ? lm[1].trim() : r.label;
+      const rdest = lm ? lm[2] : "";
+      rows += `<div class="led-row"><span class="led-main"><span class="led-label">${esc(rname)}</span>${
+        rdest ? `<span class="led-dest">→ ${esc(rdest)}</span>` : ""}</span>${right}</div>`;
     }
     if(stop.routes.length && !anyTimes){
       rows += `<div class="led-note">時刻未登録の路線は「編集 → 時刻を貼り付け」で表示されます</div>`;
